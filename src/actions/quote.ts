@@ -21,6 +21,7 @@ import {
   isPriceOnlySupplierName,
 } from '@/lib/natuursteen-vos-pricing';
 import { SANNE_JUK_FORMULA_VERSION, calculateSanneJukPricing, isSanneJukSupplierName } from '@/lib/sanne-juk-pricing';
+import { withTruckAdditiveFormula } from '@/lib/truck-additive-pricing';
 import { calculateSupplierPricingWithOwnFabric, isOwnFabricFinish } from '@/lib/own-fabric-pricing';
 import { logAuditEvent } from './audit';
 import type { SubmitAutomaticQuoteInput, SubmitPriceOnlyQuoteInput, SubmitQuoteInput } from '@/lib/validation';
@@ -408,7 +409,11 @@ export async function submitQuote(
     };
   } else {
     // Already loaded above for every supplier that is not price-only.
-    const profile = pricingProfile ?? (await getEffectiveSupplierPricingProfile(invite.supplier_id));
+    // Old Wood / Irmaos Pinheiro Santos: same profile, additive truck formula.
+    const profile = withTruckAdditiveFormula(
+      pricingProfile ?? (await getEffectiveSupplierPricingProfile(invite.supplier_id)),
+      inviteSupplier?.name
+    );
     let pricingResult;
     try {
       pricingResult = ownFabricPricingInput

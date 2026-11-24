@@ -39,6 +39,7 @@ import {
 import { SUPPLIER_LANGUAGE_LABELS, SUPPLIER_LANGUAGES, normalizeSupplierLanguage } from '@/lib/supplier-language';
 import { MAX_SUPPLIER_ADDITIONAL_EMAILS, parseEmailList } from '@/lib/email-recipients';
 import { DEFAULT_TRUCK_MULTIPLIER_FACTOR } from '@/lib/pricing';
+import { isTruckAdditiveSupplierName } from '@/lib/truck-additive-pricing';
 import { QUOTE_PRICE_CURRENCY_LABELS } from '@/lib/currency';
 import type { Material, QuotePriceCurrency, SupplierLanguage, SupplierPricingProfile, SupplierWithMaterials, TransportMode } from '@/types';
 
@@ -760,6 +761,15 @@ export function SupplierManagement({ suppliers: initialSuppliers, materials }: S
               </div>
 
               <div className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
+                {isTruckAdditiveSupplierName(formData.name) ? (
+                  <>
+                    <p className="font-medium text-foreground">Truck formula (transport added after the margins)</p>
+                    <p>Transport = supplier base price × (truck multiplier − 1)</p>
+                    <p>Retail price = supplier base price × product margin × retail multiplier + transport, rounded to whole euros + €1</p>
+                    <p>Applies to Old Wood and Irmaos Pinheiro Santos, whatever the transport mode above.</p>
+                  </>
+                ) : (
+                  <>
                 {formData.pricing_profile.transport_mode === 'container' && (
                   <>
                     <p className="font-medium text-foreground">Container formula</p>
@@ -779,6 +789,8 @@ export function SupplierManagement({ suppliers: initialSuppliers, materials }: S
                   <>
                     <p className="font-medium text-foreground">No transport formula</p>
                     <p>Retail price = supplier base price × product margin × retail multiplier, rounded to whole euros + €1</p>
+                  </>
+                )}
                   </>
                 )}
               </div>

@@ -44,6 +44,8 @@ export const DEFAULT_PRICING_SETTINGS: PricingSettings = {
 
 export const DEFAULT_TRUCK_MULTIPLIER_FACTOR = 1.5;
 export const SUPPLIER_PRICING_FORMULA_VERSION = 'supplier_transport_v1';
+/** Truck variant: transport share added after the margins instead of multiplied in. */
+export const TRUCK_ADDITIVE_FORMULA_VERSION = 'truck_additive_v1';
 
 function roundTo(value: number, decimals: number): number {
   const factor = 10 ** decimals;
@@ -166,6 +168,56 @@ function calculateTruckPricing(
 }
 
 /**
+ * Truck variant with the transport share added after the margins (Old Wood,
+ * Irmaos Pinheiro Santos; see `src/lib/truck-additive-pricing.ts`).
+ * The truck multiplier (1.5) is read as "+50 % of the purchase price for transport":
+ *
+ * productPriceAfterMargin = basePrice * productMarginFactor
+ * retailBeforeTransport   = productPriceAfterMargin * retailMultiplierFactor
+ * transportSurcharge      = basePrice * (truckMultiplierFactor - 1)
+ * retailPrice             = roundRetailPrice(retailBeforeTransport + transportSurcharge)
+ *
+ * The supplier volume is not used, like the regular truck formula.
+ */
+function calculateTruckAdditivePricing(
+  basePrice: number,
+  profile: SupplierPricingProfile
+): SupplierPricingResult {
+  const truckMultiplierFactor = profile.truckMultiplierFactor ?? DEFAULT_TRUCK_MULTIPLIER_FACTOR;
+  assertPositiveNumber(truckMultiplierFactor, 'Truck multiplier');
+  if (truckMultiplierFactor < 1) {
+    throw new Error('Truck multiplier must be at least 1.');
+  }
+
+  const transportSurchargeShare = roundTo(truckMultiplierFactor - 1, 6);
+  const productPriceAfterMargin = roundTo(basePrice * profile.productMarginFactor, 2);
+  const retailBeforeTransport = roundTo(productPriceAfterMargin * profile.retailMultiplierFactor, 2);
+  const transportSurcharge = roundTo(basePrice * transportSurchargeShare, 2);
+  const unroundedFinalPrice = roundTo(retailBeforeTransport + transportSurcharge, 2);
+  const finalPriceCalculated = roundRetailPrice(unroundedFinalPrice);
+
+  return {
+    shippingCostCalculated: 0,
+    transportCostCalculated: transportSurcharge,
+    productPriceAfterMargin,
+    costIncludingTransport: productPriceAfterMargin,
+    transportAdjustedBasePrice: null,
+    finalPriceCalculated,
+    pricingSettingsSnapshot: {
+      ...baseSnapshot({ ...profile, transportMode: 'truck', truckMultiplierFactor }),
+      formulaVersion: TRUCK_ADDITIVE_FORMULA_VERSION,
+      transportSurchargeShare,
+      transportSurcharge,
+      retailBeforeTransport,
+      unroundedFinalPrice,
+      rounding: RETAIL_PRICE_ROUNDING,
+      formula:
+        'round(basePrice * productMarginFactor * retailMultiplierFactor + basePrice * (truckMultiplierFactor - 1)) + 1',
+    },
+  };
+}
+
+/**
  * Supplier-level pricing.
  *
  * Container formula:
@@ -182,6 +234,9 @@ function calculateTruckPricing(
  * No transport formula:
  * productPriceAfterMargin = basePrice * productMarginFactor
  * retailPrice = roundRetailPrice(productPriceAfterMargin * retailMultiplierFactor)
+ *
+ * Profiles with formulaVersion TRUCK_ADDITIVE_FORMULA_VERSION use the additive
+ * truck formula above, whatever their transport mode.
  */
 export function calculateSupplierPricing(
   basePrice: number,
@@ -191,6 +246,11 @@ export function calculateSupplierPricing(
   assertPositiveNumber(basePrice, 'Supplier base price');
   assertPositiveNumber(profile.productMarginFactor, 'Product margin');
   assertPositiveNumber(profile.retailMultiplierFactor, 'Retail multiplier');
+
+  if (profile.formulaVersion === TRUCK_ADDITIVE_FORMULA_VERSION) {
+    return calculateTruckAdditivePricing(basePrice, profile);
+  }
+
   if (!isDimensionlessTransportMode(profile.transportMode)) {
     assertPositiveNumber(volumeM3, 'Supplier volume');
   }

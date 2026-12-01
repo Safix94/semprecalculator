@@ -49,7 +49,7 @@ Foutcodes. Het antwoord is altijd `{"fout": "..."}`, zonder interne details:
 - Wachtwoorden, sleutels en tokens: de agent-sleutels zelf, `rfq_invites.token_hash` en `rfq_invite_tokens` (de magic links van leveranciers).
 - Accountgegevens: `auth.users`, `user_roles`, `created_by`, `deleted_by` en de interne auteur-id's bij berichten.
 - Ruwe logs: `audit_logs` (bevat IP-adres en user agent) en `supplier_link_rate_limits` (bevat IP-hash).
-- Opslagpaden van bijlagen. Een bijlage downloaden gaat alleen via een tijdelijke link van 5 minuten.
+- Opslagpaden van bijlagen staan in geen enkele lijst. Een bijlage downloaden gaat alleen via een tijdelijke link van 5 minuten; die link bevat wel het pad van dat ene bestand.
 
 Alle andere bedrijfsgegevens van de calculator zijn leesbaar, ook inkoopprijzen, marges, prijsprofielen, wisselkoersen en e-mailadressen van leveranciers.
 
@@ -352,6 +352,8 @@ limit 100;
 6. De functie gebruikt de service-role-sleutel van Supabase voor één ding: een downloadlink van 5 minuten maken voor één bijlage. Het pad van die bijlage komt uit de leesfunctie, niet uit de aanvraag.
 
 ## Uitrollen (alleen na akkoord)
+
+Status: live sinds 01-12-2026 (akkoord Karsten). Migratie 043 toegepast, functie `agent-api` versie 1 met verify_jwt uit, wachtwoorden en secrets gezet zonder dat ze getoond werden. De functie is uitgerold als één samengevoegd bestand (endpoints.ts, handler.ts, db.ts en index.ts na elkaar, zonder de onderlinge imports), omdat de uitrol via de koppeling één bestand aanneemt. Met de Supabase CLI kan de map rechtstreeks.
 
 Bestanden:
 
